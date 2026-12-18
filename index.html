@@ -1,11 +1,478 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Grok Bot test page</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Grok Bot Tesla PWA Test</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <meta name="theme-color" content="#0b0f19">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <style>
+    :root {
+      --bg: #0b0f19; --panel: #141a2b; --panel2: #1c2438; --text: #f1f5f9; --muted: #a3b0c6;
+      --border: #2a3450; --accent: #38bdf8; --accent-text: #04121d; --ok: #22c55e; --warn: #f59e0b; --bad: #ef4444;
+    }
+    [data-theme="light"] {
+      --bg: #f4f6fb; --panel: #ffffff; --panel2: #e9edf6; --text: #0b1220; --muted: #475569;
+      --border: #c9d2e3; --accent: #0369a1; --accent-text: #ffffff;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 18px; }
+    body { padding: 16px; padding-bottom: 40px; }
+    header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
+    header img { width: 56px; height: 56px; border-radius: 12px; }
+    h1 { font-size: 1.5rem; margin: 0; flex: 1 1 auto; }
+    h2 { font-size: 1.05rem; margin: 0 0 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+    .badge { padding: 8px 14px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--border); font-weight: 600; }
+    .badge.ok { border-color: var(--ok); color: var(--ok); }
+    .badge.warn { border-color: var(--warn); color: var(--warn); }
+    .badge.bad { border-color: var(--bad); color: var(--bad); }
+    main { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    section { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+    section.wide { grid-column: 1 / -1; }
+    .btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    button { min-height: 64px; padding: 12px 16px; font-size: 1.1rem; font-weight: 700; border-radius: 14px;
+      border: 2px solid var(--border); background: var(--panel2); color: var(--text); cursor: pointer; touch-action: manipulation; }
+    button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    button:active { transform: scale(0.97); }
+    button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .readout { margin-top: 12px; color: var(--muted); font-size: 1rem; word-break: break-word; }
+    .counter { font-size: 3rem; font-weight: 800; text-align: center; margin: 4px 0 12px; font-variant-numeric: tabular-nums; }
+    .caps { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+    .cap { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--panel2); }
+    .cap .yes { color: var(--ok); font-weight: 700; } .cap .no { color: var(--bad); font-weight: 700; }
+    .meta { margin-top: 12px; color: var(--muted); font-size: .95rem; word-break: break-word; }
+    #log { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .95rem; }
+    #log li { padding: 6px 4px; border-bottom: 1px solid var(--border); word-break: break-word; }
+    #log li .t { color: var(--muted); margin-right: 8px; }
+    #log li.err { color: var(--bad); } #log li.ok { color: var(--ok); }
+    .logbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .logbar button { min-height: 48px; font-size: 1rem; }
+  </style>
 </head>
 <body>
-  <h1>Grok Bot test page — it works</h1>
+  <header>
+    <img src="./icon-192.png" alt="Grok PWA icon">
+    <h1>Grok Bot Tesla PWA Test</h1>
+    <div class="badges">
+      <span class="badge" id="swBadge">SW: checking…</span>
+      <span class="badge" id="netBadge">Network: …</span>
+      <span class="badge" id="modeBadge">Display: …</span>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <h2>Service Worker &amp; Cache</h2>
+      <div class="btns">
+        <button id="btnRefreshCache" class="primary">Refresh Cache</button>
+        <button id="btnSwUpdate">Check SW Update</button>
+      </div>
+      <div class="readout" id="swInfo">—</div>
+    </section>
+
+    <section>
+      <h2>Install / Display Mode</h2>
+      <div class="btns">
+        <button id="btnInstall" class="primary">Install App</button>
+        <button id="btnTheme">Toggle Theme</button>
+      </div>
+      <div class="readout" id="installInfo">Waiting for install prompt…</div>
+    </section>
+
+    <section>
+      <h2>Persistent Counter (localStorage)</h2>
+      <div class="counter" id="counter">0</div>
+      <div class="btns">
+        <button id="btnDec">−1</button>
+        <button id="btnInc" class="primary">+1</button>
+        <button id="btnReset">Reset</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Screen</h2>
+      <div class="btns">
+        <button id="btnFullscreen">Toggle Fullscreen</button>
+        <button id="btnWakeLock">Toggle Wake Lock</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Device Features</h2>
+      <div class="btns">
+        <button id="btnChime">Play Test Chime</button>
+        <button id="btnVibrate">Test Vibration</button>
+        <button id="btnLocation">Get Location</button>
+        <button id="btnCopy">Copy Test Text</button>
+        <button id="btnNotify">Test Notification</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Capabilities</h2>
+      <div class="caps" id="caps"></div>
+      <div class="meta" id="env"></div>
+    </section>
+
+    <section class="wide">
+      <div class="logbar"><h2>Status / Event Log</h2><button id="btnClearLog">Clear Log</button></div>
+      <ul id="log" aria-live="polite"></ul>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+    var $ = function (id) { return document.getElementById(id); };
+    var logEl = $('log');
+
+    function log(msg, kind) {
+      var li = document.createElement('li');
+      if (kind) li.className = kind;
+      var t = document.createElement('span');
+      t.className = 't';
+      t.textContent = new Date().toLocaleTimeString();
+      li.appendChild(t);
+      li.appendChild(document.createTextNode(msg));
+      logEl.insertBefore(li, logEl.firstChild);
+      while (logEl.children.length > 200) logEl.removeChild(logEl.lastChild);
+    }
+    $('btnClearLog').addEventListener('click', function () { logEl.innerHTML = ''; });
+
+    // ---- localStorage helpers (safe when storage is blocked) ----
+    var store = {
+      get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+      set: function (k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { log('localStorage unavailable: ' + e.message, 'err'); return false; } }
+    };
+    function hasLocalStorage() {
+      try { var k = '__t'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch (e) { return false; }
+    }
+
+    // ---- Theme ----
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', theme === 'light' ? '#f4f6fb' : '#0b0f19');
+    }
+    applyTheme(store.get('grok-pwa-theme') === 'light' ? 'light' : 'dark');
+    $('btnTheme').addEventListener('click', function () {
+      var next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      applyTheme(next);
+      store.set('grok-pwa-theme', next);
+      log('Theme: ' + next + ' (saved)', 'ok');
+    });
+
+    // ---- Counter ----
+    var count = parseInt(store.get('grok-pwa-count') || '0', 10);
+    if (isNaN(count)) count = 0;
+    function renderCount() { $('counter').textContent = String(count); }
+    function changeCount(delta, label) {
+      count = delta === null ? 0 : count + delta;
+      renderCount();
+      store.set('grok-pwa-count', String(count));
+      log('Counter ' + label + ' → ' + count);
+    }
+    renderCount();
+    $('btnInc').addEventListener('click', function () { changeCount(1, '+1'); });
+    $('btnDec').addEventListener('click', function () { changeCount(-1, '−1'); });
+    $('btnReset').addEventListener('click', function () { changeCount(null, 'reset'); });
+
+    // ---- Online / offline ----
+    function updateNet() {
+      var on = navigator.onLine;
+      var b = $('netBadge');
+      b.textContent = 'Network: ' + (on ? 'online' : 'offline');
+      b.className = 'badge ' + (on ? 'ok' : 'warn');
+    }
+    window.addEventListener('online', function () { updateNet(); log('Back online', 'ok'); });
+    window.addEventListener('offline', function () { updateNet(); log('Went offline', 'err'); });
+    updateNet();
+
+    // ---- Display mode ----
+    function displayMode() {
+      var modes = ['fullscreen', 'standalone', 'minimal-ui'];
+      for (var i = 0; i < modes.length; i++) {
+        if (window.matchMedia && window.matchMedia('(display-mode: ' + modes[i] + ')').matches) return modes[i];
+      }
+      if (navigator.standalone === true) return 'standalone';
+      return 'browser';
+    }
+    function updateMode() {
+      var m = displayMode();
+      var b = $('modeBadge');
+      b.textContent = 'Display: ' + m;
+      b.className = 'badge ' + (m === 'browser' ? '' : 'ok');
+    }
+    updateMode();
+    if (window.matchMedia) {
+      ['fullscreen', 'standalone', 'minimal-ui'].forEach(function (m) {
+        var mq = window.matchMedia('(display-mode: ' + m + ')');
+        if (mq.addEventListener) mq.addEventListener('change', updateMode);
+      });
+    }
+
+    // ---- Install prompt ----
+    var deferredPrompt = null;
+    var installSupported = ('onbeforeinstallprompt' in window);
+    $('installInfo').textContent = installSupported
+      ? 'Waiting for install prompt… (the browser fires it only when install criteria are met)'
+      : 'Install prompts (beforeinstallprompt) not supported in this browser.';
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      deferredPrompt = e;
+      $('installInfo').textContent = 'Install prompt available — tap "Install App".';
+      log('beforeinstallprompt received', 'ok');
+    });
+    window.addEventListener('appinstalled', function () {
+      deferredPrompt = null;
+      $('installInfo').textContent = 'App installed.';
+      log('App installed', 'ok');
+      updateMode();
+    });
+    $('btnInstall').addEventListener('click', function () {
+      if (displayMode() !== 'browser') {
+        $('installInfo').textContent = 'Already running as an installed app (' + displayMode() + ').';
+        log('Install: already installed / standalone');
+        return;
+      }
+      if (!deferredPrompt) {
+        var msg = installSupported
+          ? 'No install prompt available right now (already installed, criteria not met, or prompt not offered).'
+          : 'Install prompts are not supported in this browser.';
+        $('installInfo').textContent = msg;
+        log('Install: ' + msg, installSupported ? '' : 'err');
+        return;
+      }
+      var dp = deferredPrompt;
+      deferredPrompt = null;
+      var fail = function (err) {
+        var m = 'Install prompt could not be shown: ' + (err && err.message || err);
+        $('installInfo').textContent = m;
+        log(m, 'err');
+      };
+      try {
+        Promise.resolve(dp.prompt()).then(function () { return dp.userChoice; }).then(function (choice) {
+          $('installInfo').textContent = 'Install choice: ' + choice.outcome;
+          log('Install prompt outcome: ' + choice.outcome, choice.outcome === 'accepted' ? 'ok' : '');
+        }).catch(fail);
+      } catch (err) { fail(err); }
+    });
+
+    // ---- Service worker ----
+    var swReg = null;
+    function setSwBadge(text, cls) { var b = $('swBadge'); b.textContent = 'SW: ' + text; b.className = 'badge ' + (cls || ''); }
+
+    function describeSw() {
+      if (!swReg) return;
+      var s = swReg.active ? 'active' : swReg.waiting ? 'waiting' : swReg.installing ? 'installing' : 'registered';
+      setSwBadge(s + (navigator.serviceWorker.controller ? ', controlling page' : ''), swReg.active ? 'ok' : 'warn');
+      $('swInfo').textContent = 'Scope: ' + swReg.scope;
+    }
+
+    if (!('serviceWorker' in navigator)) {
+      setSwBadge('unsupported', 'bad');
+      $('swInfo').textContent = 'Service workers are not available (they require HTTPS or localhost).';
+      log('Service Worker unsupported', 'err');
+    } else {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').then(function (reg) {
+          swReg = reg;
+          log('Service Worker registered (scope ' + reg.scope + ')', 'ok');
+          describeSw();
+          var w = reg.installing || reg.waiting;
+          if (w) w.addEventListener('statechange', function () { describeSw(); log('SW state: ' + w.state); });
+          reg.addEventListener('updatefound', function () {
+            log('SW update found');
+            var nw = reg.installing;
+            if (nw) nw.addEventListener('statechange', function () { describeSw(); log('New SW state: ' + nw.state); });
+          });
+        }).catch(function (err) {
+          setSwBadge('registration failed', 'bad');
+          $('swInfo').textContent = String(err && err.message || err);
+          log('SW registration failed: ' + (err && err.message || err), 'err');
+        });
+        navigator.serviceWorker.addEventListener('controllerchange', function () { describeSw(); log('SW controller changed'); });
+      });
+    }
+
+    $('btnRefreshCache').addEventListener('click', function () {
+      var sw = swReg && (swReg.active || navigator.serviceWorker.controller);
+      if (!sw) { log('Refresh Cache: no active service worker yet', 'err'); return; }
+      var ch = new MessageChannel();
+      ch.port1.onmessage = function (ev) {
+        var d = ev.data || {};
+        log('Cache refreshed (' + d.cache + '): ' + (d.results || []).join(', '), 'ok');
+        $('swInfo').textContent = 'Cache ' + d.cache + ' refreshed at ' + new Date().toLocaleTimeString();
+      };
+      sw.postMessage({ type: 'REFRESH_CACHE' }, [ch.port2]);
+      log('REFRESH_CACHE sent to service worker');
+    });
+
+    $('btnSwUpdate').addEventListener('click', function () {
+      if (!swReg) { log('Check SW Update: no registration', 'err'); return; }
+      swReg.update().then(function () {
+        var newer = swReg.installing || swReg.waiting;
+        log(newer ? 'SW update: new version ' + newer.state : 'SW update check done: already up to date', 'ok');
+      }).catch(function (err) { log('SW update check failed: ' + (err && err.message || err), 'err'); });
+    });
+
+    // ---- Fullscreen ----
+    $('btnFullscreen').addEventListener('click', function () {
+      var doc = document, el = doc.documentElement;
+      var req = el.requestFullscreen || el.webkitRequestFullscreen;
+      var exit = doc.exitFullscreen || doc.webkitExitFullscreen;
+      var active = doc.fullscreenElement || doc.webkitFullscreenElement;
+      if (!req) { log('Fullscreen API unsupported in this browser', 'err'); return; }
+      try {
+        var p = active ? exit.call(doc) : req.call(el);
+        Promise.resolve(p).then(function () {
+          log('Fullscreen ' + (active ? 'exited' : 'entered'), 'ok');
+        }).catch(function (err) { log('Fullscreen failed: ' + (err && err.message || err), 'err'); });
+      } catch (err) { log('Fullscreen failed: ' + (err && err.message || err), 'err'); }
+    });
+
+    // ---- Wake lock ----
+    var wakeLock = null;
+    $('btnWakeLock').addEventListener('click', function () {
+      if (!('wakeLock' in navigator)) { log('Wake Lock API unsupported in this browser', 'err'); return; }
+      if (wakeLock) {
+        wakeLock.release().then(function () { log('Wake lock released', 'ok'); }).catch(function () {});
+        wakeLock = null;
+        return;
+      }
+      navigator.wakeLock.request('screen').then(function (lock) {
+        wakeLock = lock;
+        log('Screen wake lock acquired', 'ok');
+        lock.addEventListener('release', function () { wakeLock = null; log('Wake lock released (by system)'); });
+      }).catch(function (err) { log('Wake lock failed: ' + err.name + ' – ' + err.message, 'err'); });
+    });
+
+    // ---- Web Audio chime ----
+    var audioCtx = null;
+    $('btnChime').addEventListener('click', function () {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) { log('Web Audio unsupported in this browser', 'err'); return; }
+      try {
+        if (!audioCtx) audioCtx = new AC();
+        var play = function () {
+          var t0 = audioCtx.currentTime;
+          [[880, 0], [1318.5, 0.22]].forEach(function (n) {
+            var osc = audioCtx.createOscillator();
+            var gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = n[0];
+            var start = t0 + n[1];
+            gain.gain.setValueAtTime(0.0001, start);
+            gain.gain.exponentialRampToValueAtTime(0.4, start + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.6);
+            osc.connect(gain).connect(audioCtx.destination);
+            osc.start(start);
+            osc.stop(start + 0.65);
+          });
+          log('Played test chime (880 Hz → 1318.5 Hz)', 'ok');
+        };
+        play();
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().then(function () {
+            if (audioCtx.state === 'suspended') log('Audio is still suspended; tap again to enable sound', 'err');
+          }, function (e) { log('Audio resume failed: ' + e.message, 'err'); });
+        }
+      } catch (err) { log('Audio failed: ' + (err && err.message || err), 'err'); }
+    });
+
+    // ---- Vibration ----
+    $('btnVibrate').addEventListener('click', function () {
+      if (typeof navigator.vibrate !== 'function') { log('Vibration API unsupported in this browser', 'err'); return; }
+      var ok = navigator.vibrate([80, 40, 80]);
+      log(ok ? 'Vibration requested [80, 40, 80] (accepted)' : 'Vibration supported but request was rejected', ok ? 'ok' : 'err');
+    });
+
+    // ---- Geolocation ----
+    $('btnLocation').addEventListener('click', function () {
+      if (!('geolocation' in navigator)) { log('Geolocation unsupported in this browser', 'err'); return; }
+      log('Requesting location…');
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        var c = pos.coords;
+        log('Location: lat ' + c.latitude.toFixed(5) + ', lon ' + c.longitude.toFixed(5) + ', accuracy ±' + Math.round(c.accuracy) + ' m', 'ok');
+      }, function (err) {
+        var reasons = { 1: 'permission denied', 2: 'position unavailable', 3: 'timeout' };
+        log('Location error: ' + (reasons[err.code] || 'unknown') + (err.message ? ' – ' + err.message : ''), 'err');
+      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    });
+
+    // ---- Clipboard ----
+    $('btnCopy').addEventListener('click', function () {
+      var text = 'Grok Bot Tesla PWA test – ' + new Date().toISOString();
+      if (!navigator.clipboard || !navigator.clipboard.writeText) {
+        log('Clipboard write API unsupported in this browser', 'err');
+        return;
+      }
+      navigator.clipboard.writeText(text).then(function () {
+        log('Copied to clipboard: "' + text + '"', 'ok');
+      }).catch(function (err) { log('Clipboard copy failed: ' + (err && err.message || err), 'err'); });
+    });
+
+    // ---- Notifications ----
+    $('btnNotify').addEventListener('click', function () {
+      if (!('Notification' in window)) { log('Notifications unsupported in this browser', 'err'); return; }
+      var show = function () {
+        var opts = { body: 'Test notification from the Grok Bot Tesla PWA.', icon: './icon-192.png' };
+        if (swReg && swReg.showNotification) {
+          swReg.showNotification('Grok PWA test', opts).then(function () { log('Notification shown (via service worker)', 'ok'); },
+            function (e) { log('Notification failed: ' + e.message, 'err'); });
+        } else {
+          try { new Notification('Grok PWA test', opts); log('Notification shown', 'ok'); }
+          catch (e) { log('Notification failed: ' + e.message, 'err'); }
+        }
+      };
+      if (Notification.permission === 'granted') show();
+      else if (Notification.permission === 'denied') log('Notification permission denied', 'err');
+      else Notification.requestPermission().then(function (p) {
+        log('Notification permission: ' + p, p === 'granted' ? 'ok' : 'err');
+        if (p === 'granted') show();
+      });
+    });
+
+    // ---- Capabilities ----
+    function renderCaps() {
+      var caps = [
+        ['Service Worker', 'serviceWorker' in navigator],
+        ['Cache API', 'caches' in window],
+        ['LocalStorage', hasLocalStorage()],
+        ['Web Audio', !!(window.AudioContext || window.webkitAudioContext)],
+        ['Fullscreen', !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)],
+        ['Geolocation', 'geolocation' in navigator],
+        ['Clipboard', !!(navigator.clipboard && navigator.clipboard.writeText)],
+        ['Notifications', 'Notification' in window],
+        ['Wake Lock', 'wakeLock' in navigator],
+        ['Vibration', typeof navigator.vibrate === 'function'],
+        ['Install prompt', installSupported]
+      ];
+      var box = $('caps');
+      box.innerHTML = '';
+      caps.forEach(function (c) {
+        var d = document.createElement('div');
+        d.className = 'cap';
+        var n = document.createElement('span'); n.textContent = c[0];
+        var v = document.createElement('span'); v.className = c[1] ? 'yes' : 'no'; v.textContent = c[1] ? 'Supported' : 'Unsupported';
+        d.appendChild(n); d.appendChild(v); box.appendChild(d);
+      });
+      var ua = navigator.userAgent;
+      $('env').textContent = 'Viewport: ' + window.innerWidth + ' × ' + window.innerHeight +
+        ' (screen ' + screen.width + ' × ' + screen.height + ', DPR ' + (window.devicePixelRatio || 1) + ')' +
+        ' · Secure context: ' + (window.isSecureContext ? 'yes' : 'no') + ' · User agent: ' + ua;
+    }
+    renderCaps();
+    window.addEventListener('resize', renderCaps);
+
+    log('Page loaded. Counter restored: ' + count + '. Display mode: ' + displayMode() + '.');
+  })();
+  </script>
 </body>
 </html>
